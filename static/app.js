@@ -50,7 +50,7 @@ function band(avg) {
 function bandColor(avg) {
   if (typeof avg !== "number") return "var(--muted)";
   if (avg >= 85) return "var(--good)";
-  if (avg >= 70) return "var(--accent)";
+  if (avg >= 70) return "var(--pen)";
   if (avg >= 60) return "var(--warn)";
   return "var(--bad)";
 }
