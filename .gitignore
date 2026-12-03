@@ -1,0 +1,19 @@
+# 密钥相关：绝对不能提交
+.env
+.env.local
+.streamlit/secrets.toml
+
+# 运行产物
+*.db
+*.db-journal
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+
+# 系统垃圾
+.DS_Store
+Thumbs.db
