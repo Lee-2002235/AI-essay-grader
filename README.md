@@ -77,14 +77,27 @@ python -m uvicorn server:app --reload
 
 ## 部署
 
-### Render / Railway（推荐）
+### Render（推荐，仓库里已带 `render.yaml`）
 
-1. 新建 Web Service，连接这个仓库。
-2. Build：`pip install -r requirements.txt`
-3. Start：`uvicorn server:app --host 0.0.0.0 --port $PORT`（仓库里已有 `Procfile`）
-4. 环境变量加 `DASHSCOPE_API_KEY`，可选 `DASHSCOPE_MODEL`。
+[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/Lee-2002235/AI-essay-grader)
 
-> 免费实例的磁盘是临时的，SQLite 会随重启丢失。要长期保存历史就挂载持久磁盘，并把 `ESSAY_DB_PATH` 指过去。
+点上面的按钮 → 选仓库 → 在弹窗里填 `DASHSCOPE_API_KEY` → 部署。剩下的构建和启动参数 `render.yaml` 里都写好了。
+
+如果手动建服务，按这张表填：
+
+| 字段 | 值 |
+|---|---|
+| Language | `Python 3` |
+| Region | `Singapore` |
+| Build Command | `pip install -r requirements.txt` |
+| Start Command | `uvicorn server:app --host 0.0.0.0 --port $PORT` |
+| 环境变量 | `DASHSCOPE_API_KEY`（必填）、`DASHSCOPE_MODEL`（可选） |
+
+> `Procfile` 只在 Heroku 系平台生效，Render 认的是 Start Command 或 `render.yaml`。
+
+Railway 用同样的 Build / Start 命令即可。
+
+> 免费实例的磁盘是临时的，SQLite 会随重启丢失；且 15 分钟无访问会休眠，冷启动约 30 秒。要长期保存历史就升级实例、挂持久磁盘，并把 `ESSAY_DB_PATH` 指过去。
 
 ### Streamlit Cloud（跑旧界面）
 
