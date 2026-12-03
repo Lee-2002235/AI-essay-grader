@@ -42,15 +42,20 @@ def init_db(path: str | None = None) -> None:
         conn.execute(_SCHEMA)
 
 
-def save_history(essay: str, result: dict, path: str | None = None) -> float | None:
-    """保存一条记录，返回写入的平均分（没有有效分数时为 None）。"""
+def save_history(essay: str, result: dict, path: str | None = None) -> dict:
+    """保存一条记录，返回写入的整行（含 id / avg_score / created_at）。"""
     avg = average_score(result.get("score"))
     with _connect(path) as conn:
-        conn.execute(
+        cursor = conn.execute(
             "INSERT INTO history (essay, result_json, avg_score) VALUES (?, ?, ?)",
             (essay, json.dumps(result, ensure_ascii=False), avg),
         )
-    return avg
+        new_id = cursor.lastrowid
+        row = conn.execute(
+            "SELECT id, essay, result_json, avg_score, created_at FROM history WHERE id = ?",
+            (new_id,),
+        ).fetchone()
+    return dict(row) if row else {"id": new_id, "essay": essay, "avg_score": avg, "created_at": ""}
 
 
 def get_history(limit: int = 20, path: str | None = None) -> list[dict]:

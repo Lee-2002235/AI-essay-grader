@@ -23,7 +23,10 @@ sys.path.insert(0, BASE_DIR)
 # 用项目目录下的独立文件名；跑完自动删。
 _DB_PATH = os.path.join(BASE_DIR, "_ui_test.db")
 os.environ["ESSAY_DB_PATH"] = _DB_PATH
-os.environ.pop("DASHSCOPE_API_KEY", None)
+
+# 关键：必须让 app.py 读不到真实密钥，否则点按钮会真的调接口、花掉额度。
+# 设成空字符串 —— load_dotenv() 默认不覆盖已存在的环境变量，所以 .env 里的值会被挡在外面。
+os.environ["DASHSCOPE_API_KEY"] = ""
 
 
 def _cleanup() -> None:

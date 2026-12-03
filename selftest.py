@@ -196,8 +196,9 @@ class TestDatabase(unittest.TestCase):
 
     def test_roundtrip_chinese_keys(self):
         db.init_db()
-        avg = db.save_history("Today is a good day.", core.normalize_result(ZH_RESULT))
-        self.assertAlmostEqual(avg, 84.0)
+        saved = db.save_history("Today is a good day.", core.normalize_result(ZH_RESULT))
+        self.assertAlmostEqual(saved["avg_score"], 84.0)
+        self.assertIsInstance(saved["id"], int)
 
         rows = db.get_history()
         self.assertEqual(len(rows), 1)

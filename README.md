@@ -1,91 +1,118 @@
-# AI 英文作文批改系统
+# Redline · AI 英文作文批改
 
-基于 Streamlit + 阿里云百炼（DashScope / Qwen）的英文作文自动批改工具：按 **语法 / 词汇 / 结构 / 内容** 四个维度打分，给出错误清单和总评，历史记录存本地 SQLite，支持统计与导出。
+贴一篇英文作文，按 **语法 / 词汇 / 结构 / 内容** 四个维度打分，逐句指出问题并给出改法，历史记录存本地 SQLite，支持统计与导出。
 
-## 功能
+两套界面共用同一套业务逻辑：
 
-- 四维评分（0–100）+ 逐条错误清单 + 总评
-- 侧边栏历史：查看完整记录 / 单条删除 / 一键清空
-- 统计看板：总数、平均分、最高最低分、四维均分柱状图
-- 导出：JSON 完整数据、CSV 表格（Excel 直接可开，带 BOM 不乱码）
-- 模型返回中文键、英文键、带 ```json 围栏、前后夹废话，都能正确解析
+| 界面 | 入口 | 说明 |
+|---|---|---|
+| **Web**（主） | `server.py` + `static/` | FastAPI + 原生 HTML/CSS/JS，无构建步骤，可部署到任何能跑 Python 的平台 |
+| Streamlit（备） | `app.py` | 早期版本，一键部署到 Streamlit Cloud 最省事 |
 
 ## 目录结构
 
 ```
 .
-├── app.py           # Streamlit 界面
-├── grader.py        # 调百炼接口 + 错误消息
-├── core.py          # 纯逻辑：JSON 解析、评分归一化（无 streamlit 依赖）
-├── db.py            # SQLite 增删查、统计
-├── selftest.py      # 不联网的单元测试
-├── smoke_ui.py      # 界面冒烟测试（不开浏览器、不调接口）
-├── requirements.txt
-├── .env.example
-└── .gitignore
+├── server.py                  FastAPI：JSON 接口 + 托管静态页
+├── static/
+│   ├── index.html             页面结构
+│   ├── styles.css             设计系统（深浅色、响应式、动效）
+│   └── app.js                 交互逻辑（无框架）
+├── app.py                     Streamlit 版本
+├── grader.py                  调百炼接口，把错误翻译成人话
+├── core.py                    纯逻辑：JSON 解析、评分归一化（无框架依赖）
+├── db.py                      SQLite 增删查、统计、导出
+├── selftest.py                39 项单元测试（不联网）
+├── smoke_ui.py                Streamlit 界面冒烟测试
+├── devtools/
+│   ├── stub_model.py          本地假模型，联调用，不花钱
+│   └── api_check.py           24 项接口验收
+├── requirements.txt           Web 版依赖
+├── requirements-streamlit.txt Streamlit 版依赖
+├── Procfile                   Render / Railway / Heroku 启动命令
+└── .env.example
 ```
 
 ## 本地运行
 
 ```bash
-# 1. 建虚拟环境
 python -m venv .venv
-source .venv/bin/activate          # macOS / Linux
-# .venv\Scripts\activate           # Windows PowerShell
-
-# 2. 装依赖
+source .venv/bin/activate        # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
 
-# 3. 配置密钥
-cp .env.example .env
-# 编辑 .env，把 DASHSCOPE_API_KEY 换成你自己的百炼密钥
+cp .env.example .env             # Windows: copy .env.example .env
+# 编辑 .env，填入自己的 DASHSCOPE_API_KEY
 
-# 4. 启动
-python -m streamlit run app.py
+python -m uvicorn server:app --reload
 ```
 
-浏览器打开 http://localhost:8501 。
+打开 http://127.0.0.1:8000 。接口文档在 `/api/docs`。
 
-## 配置项
+> 想跑 Streamlit 版：`pip install -r requirements-streamlit.txt` 然后 `python -m streamlit run app.py`。
+
+## 配置
 
 | 变量 | 必填 | 说明 |
 |---|---|---|
-| `DASHSCOPE_API_KEY` | 是 | 阿里云百炼 API Key，只放在 `.env` 或 Streamlit Secrets |
-| `DASHSCOPE_MODEL` | 否 | 默认 `qwen3.6-flash`，改成你控制台里已开通的模型名 |
+| `DASHSCOPE_API_KEY` | 是 | 阿里云百炼 API Key。只放 `.env` 或部署平台的环境变量 |
+| `DASHSCOPE_MODEL` | 否 | 默认 `qwen3.6-flash` |
+| `DASHSCOPE_API_URL` | 否 | 覆盖接口地址，用于自建代理或本地联调 |
 | `ESSAY_DB_PATH` | 否 | 默认当前目录 `essay_history.db` |
+| `PORT` | 否 | 服务端口，默认 `8000` |
 
-读取顺序都是：**环境变量 → Streamlit Secrets**，所以本地和云端用同一份代码，不用改。
+密钥**只在服务端读取**，任何接口都不会把它返回给浏览器。
 
-## 部署到 Streamlit Cloud
+## API
 
-1. 把仓库推到 GitHub（公开或私有都行）。
-2. 打开 https://share.streamlit.io ，GitHub 账号登录。
-3. New app → 选仓库 → Main file path 填 `app.py`。
-4. Advanced settings → Secrets 填：
+| 方法 | 路径 | 说明 |
+|---|---|---|
+| GET | `/api/config` | 模型名、是否已配置密钥、四维定义 |
+| POST | `/api/grade` | `{"essay": "..."}` → 分数、错误清单、总评 |
+| GET | `/api/history?limit=20` | 历史记录 |
+| DELETE | `/api/history/{id}` | 删除单条 |
+| DELETE | `/api/history` | 清空全部 |
+| GET | `/api/stats` | 总数、平均/最高/最低、四维均分 |
+| GET | `/api/export?fmt=csv\|json` | 导出 |
+| GET | `/healthz` | 健康检查 |
+
+## 部署
+
+### Render / Railway（推荐）
+
+1. 新建 Web Service，连接这个仓库。
+2. Build：`pip install -r requirements.txt`
+3. Start：`uvicorn server:app --host 0.0.0.0 --port $PORT`（仓库里已有 `Procfile`）
+4. 环境变量加 `DASHSCOPE_API_KEY`，可选 `DASHSCOPE_MODEL`。
+
+> 免费实例的磁盘是临时的，SQLite 会随重启丢失。要长期保存历史就挂载持久磁盘，并把 `ESSAY_DB_PATH` 指过去。
+
+### Streamlit Cloud（跑旧界面）
+
+Main file path 填 `app.py`，Secrets 里写：
 
 ```toml
 DASHSCOPE_API_KEY = "sk-你的密钥"
-DASHSCOPE_MODEL = "qwen3.6-flash"
 ```
-
-5. Deploy。
-
-> 免费版实例重启后本地 SQLite 可能被清空，适合演示，不适合存正式数据。
 
 ## 测试
 
 ```bash
-python selftest.py    # 逻辑层：解析、归一化、统计（不联网，约 30 项断言）
-python smoke_ui.py    # 界面层：标题渲染、空作文校验、未配置 key 提示（不联网）
+python selftest.py                      # 逻辑层：解析 / 归一化 / 统计
+python smoke_ui.py                      # Streamlit 界面冒烟测试
+
+# 接口联调（三个终端，不花额度）
+python devtools/stub_model.py 8901
+python -m uvicorn server:app --port 8519
+python devtools/api_check.py
 ```
 
-## 密钥安全（重要）
+## 密钥安全
 
-这个仓库曾经把真实 API Key 写在 `.py` 文件里并推到了公开仓库。**删文件、改历史都不是止损，撤销密钥才是。** 正确顺序：
+这个项目的前身曾经把真实 API Key 写进 `.py` 文件并推到了公开仓库。**删文件、改历史都不是止损，撤销密钥才是。**
 
-1. 登录阿里云百炼控制台 → API Key 管理 → 删除/禁用泄露的那把 → 重新生成。
-2. 查看最近几天的用量和费用，发现异常调用就提交工单。
-3. 新密钥只放进 `.env` 或 Streamlit Secrets，任何 `.py`、`README`、issue、截图里都不要出现。
+1. 阿里云百炼控制台 → API Key 管理 → 删除泄露的那把 → 重新生成。
+2. 查最近几天的用量和费用，发现异常调用就提工单。
+3. 新密钥只放 `.env` 或部署平台的环境变量，任何 `.py`、README、issue、截图里都不要出现。
 
 提交前自查：
 
@@ -93,4 +120,4 @@ python smoke_ui.py    # 界面层：标题渲染、空作文校验、未配置 k
 git diff --cached | grep -nE 'sk-[A-Za-z0-9]{8,}' && echo "发现疑似密钥，别提交！"
 ```
 
-如果密钥已经进过公开仓库，**默认它已经泄露**，直接撤销，不要试图先验证它是否还有效。
+已经进过公开仓库的密钥，**默认已泄露**：直接撤销，不要先"验证它还有没有效"。

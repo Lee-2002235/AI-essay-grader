@@ -7,12 +7,17 @@
 from __future__ import annotations
 
 import json
+import os
 
 import requests
 
 from core import ModelOutputError, normalize_result, parse_model_json
 
-API_URL = "https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions"
+# 默认走阿里云百炼的 OpenAI 兼容接口；可用环境变量覆盖（自建代理 / 本地联调）
+API_URL = (
+    os.getenv("DASHSCOPE_API_URL")
+    or "https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions"
+)
 TIMEOUT = 60
 
 SYSTEM_PROMPT = """你是专业英文作文批改老师。接收用户英文作文，严格按照下面要求输出 JSON 结构标准：

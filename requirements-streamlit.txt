@@ -1,0 +1,3 @@
+# Streamlit 版的依赖（app.py）。Web 版只需要 requirements.txt。
+-r requirements.txt
+streamlit>=1.30.0
